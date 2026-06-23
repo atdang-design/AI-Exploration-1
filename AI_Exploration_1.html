@@ -1,0 +1,765 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Exploration #1 – Metaphor Grid</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap');
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --cream: #F0EBE0;
+    --dark: #1a1a1a;
+    --rose: #D4847A;
+    --rose-light: #EAB9B4;
+    --rose-pale: #F5DDD9;
+    --sage: #A8BBA8;
+    --lavender: #C4B8D4;
+    --window-bg: #FAF7F2;
+    --border: #1a1a1a;
+    --shadow: 4px 4px 0 #1a1a1a;
+  }
+
+  body {
+    font-family: 'Space Grotesk', sans-serif;
+    background: var(--cream);
+    color: var(--dark);
+    min-height: 100vh;
+    padding: 32px 20px 60px;
+  }
+
+  /* ── WINDOW CHROME ── */
+  .window {
+    background: var(--window-bg);
+    border: 2.5px solid var(--border);
+    box-shadow: var(--shadow);
+    border-radius: 4px;
+    overflow: hidden;
+    margin-bottom: 28px;
+  }
+  .window-bar {
+    background: var(--cream);
+    border-bottom: 2.5px solid var(--border);
+    padding: 8px 14px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .dot { width: 13px; height: 13px; border-radius: 50%; border: 2px solid var(--border); }
+  .dot-r { background: #E07070; }
+  .dot-y { background: #E0C070; }
+  .dot-g { background: #70C080; }
+  .window-title {
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    margin-left: 6px;
+    color: #555;
+  }
+  .window-body { padding: 28px 32px; }
+
+  /* ── HEADER ── */
+  .header-window .window-body {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 20px;
+    align-items: center;
+  }
+  .eyebrow {
+    font-family: 'Space Mono', monospace;
+    font-size: 12px;
+    font-weight: 700;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+    color: var(--rose);
+    margin-bottom: 8px;
+  }
+  h1 {
+    font-size: clamp(1.6rem, 4vw, 2.4rem);
+    font-weight: 700;
+    line-height: 1.15;
+    margin-bottom: 6px;
+  }
+  .subtitle {
+    font-size: 1rem;
+    color: #555;
+  }
+  .badge {
+    background: var(--rose);
+    color: white;
+    font-family: 'Space Mono', monospace;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 6px 12px;
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    white-space: nowrap;
+  }
+
+  /* ── SECTION LABELS ── */
+  h2 {
+    font-size: 1.15rem;
+    font-weight: 700;
+    margin-bottom: 14px;
+    padding-bottom: 8px;
+    border-bottom: 2px solid var(--border);
+  }
+  h3 { font-size: 1rem; font-weight: 600; margin-bottom: 10px; }
+
+  p { line-height: 1.65; color: #333; }
+  p + p { margin-top: 10px; }
+
+  /* ── OBJECTIVE PILLS ── */
+  .objectives { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 14px; }
+  .obj-pill {
+    background: var(--rose-pale);
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    padding: 6px 16px;
+    font-size: .88rem;
+    font-weight: 600;
+  }
+
+  /* ── METAPHOR BANK ── */
+  .metaphor-bank {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    min-height: 60px;
+    padding: 14px;
+    background: var(--cream);
+    border: 2px dashed var(--border);
+    border-radius: 4px;
+  }
+  .chip {
+    background: white;
+    border: 2px solid var(--border);
+    border-radius: 20px;
+    padding: 5px 13px;
+    font-size: .82rem;
+    font-weight: 600;
+    cursor: grab;
+    user-select: none;
+    transition: transform .12s, box-shadow .12s, background .12s;
+    box-shadow: 2px 2px 0 var(--border);
+    touch-action: none;
+  }
+  .chip:hover { background: var(--rose-pale); transform: translateY(-2px); box-shadow: 3px 4px 0 var(--border); }
+  .chip.dragging { opacity: .4; cursor: grabbing; }
+  .chip.placed { background: var(--rose-pale); }
+
+  /* ── GRID ── */
+  .grid-outer {
+    display: grid;
+    grid-template-columns: 80px 1fr;
+    grid-template-rows: 1fr 48px;
+    gap: 0;
+    width: 100%;
+    overflow-x: auto;
+  }
+  .y-axis {
+    grid-column: 1; grid-row: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-around;
+    align-items: flex-end;
+    padding-right: 10px;
+    border-right: 3px solid var(--rose);
+    position: relative;
+  }
+  .y-arrow {
+    position: absolute;
+    top: -18px; right: -10px;
+    width: 0; height: 0;
+    border-left: 9px solid transparent;
+    border-right: 9px solid transparent;
+    border-bottom: 16px solid var(--rose);
+  }
+  .y-label {
+    font-size: .7rem;
+    font-weight: 700;
+    text-align: right;
+    line-height: 1.3;
+    padding: 4px 0;
+    max-width: 72px;
+  }
+  .y-label span { display: block; font-size: .65rem; font-weight: 400; color: #666; }
+  .grid-cells {
+    grid-column: 2; grid-row: 1;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    grid-template-rows: repeat(3, 1fr);
+    min-height: 420px;
+  }
+  .cell {
+    border: 1.5px solid #ccc;
+    min-height: 130px;
+    padding: 8px;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    align-content: flex-start;
+    gap: 5px;
+    transition: background .15s;
+    position: relative;
+  }
+  .cell.drag-over { background: var(--rose-pale); border-color: var(--rose); }
+  .cell .cell-label {
+    position: absolute;
+    bottom: 4px; right: 6px;
+    font-size: .6rem;
+    color: #bbb;
+    font-family: 'Space Mono', monospace;
+    pointer-events: none;
+  }
+  .x-axis {
+    grid-column: 2; grid-row: 2;
+    display: flex;
+    justify-content: space-around;
+    align-items: flex-start;
+    padding-top: 8px;
+    border-top: 3px solid var(--rose);
+    position: relative;
+  }
+  .x-arrow {
+    position: absolute;
+    right: -16px; top: -10px;
+    width: 0; height: 0;
+    border-top: 9px solid transparent;
+    border-bottom: 9px solid transparent;
+    border-left: 16px solid var(--rose);
+  }
+  .x-label {
+    font-size: .7rem;
+    font-weight: 700;
+    text-align: center;
+    max-width: 100px;
+  }
+  .corner { grid-column: 1; grid-row: 2; }
+
+  /* ── REFLECTION AREA ── */
+  .reflection-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 640px) { .reflection-grid { grid-template-columns: 1fr; } }
+
+  .reflection-card {
+    background: var(--cream);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 16px;
+  }
+  .q-label {
+    font-family: 'Space Mono', monospace;
+    font-size: .72rem;
+    font-weight: 700;
+    color: var(--rose);
+    letter-spacing: .08em;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+  }
+  .reflection-card p { font-size: .9rem; margin-bottom: 8px; }
+  textarea {
+    width: 100%;
+    min-height: 100px;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: .88rem;
+    background: white;
+    resize: vertical;
+    color: var(--dark);
+    line-height: 1.55;
+  }
+  textarea:focus { outline: none; border-color: var(--rose); box-shadow: 0 0 0 3px var(--rose-pale); }
+  .full-width { grid-column: 1 / -1; }
+
+  /* ── SUBMIT ── */
+  .submit-row { display: flex; align-items: center; gap: 16px; flex-wrap: wrap; }
+  .btn-primary {
+    background: var(--rose);
+    color: white;
+    border: 2.5px solid var(--border);
+    box-shadow: var(--shadow);
+    border-radius: 4px;
+    padding: 12px 28px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: .95rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: transform .1s, box-shadow .1s;
+  }
+  .btn-primary:hover { transform: translate(-2px,-2px); box-shadow: 6px 6px 0 var(--border); }
+  .btn-primary:active { transform: translate(2px,2px); box-shadow: 2px 2px 0 var(--border); }
+  .btn-secondary {
+    background: white;
+    color: var(--dark);
+    border: 2.5px solid var(--border);
+    box-shadow: var(--shadow);
+    border-radius: 4px;
+    padding: 12px 20px;
+    font-family: 'Space Grotesk', sans-serif;
+    font-size: .9rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: transform .1s, box-shadow .1s;
+  }
+  .btn-secondary:hover { background: var(--cream); transform: translate(-1px,-1px); box-shadow: 5px 5px 0 var(--border); }
+
+  /* ── EXPORT PANEL ── */
+  #export-panel {
+    display: none;
+    background: var(--window-bg);
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 18px;
+    margin-top: 16px;
+  }
+  #export-panel h3 { margin-bottom: 10px; }
+  #export-output {
+    width: 100%;
+    min-height: 120px;
+    font-family: 'Space Mono', monospace;
+    font-size: .78rem;
+    border: 2px solid var(--border);
+    border-radius: 4px;
+    padding: 10px;
+    background: #f8f8f8;
+    resize: vertical;
+  }
+  .copy-notice { font-size: .82rem; color: #666; margin-top: 8px; }
+
+  /* ── INSTRUCTIONS TOGGLE ── */
+  details { margin-bottom: 0; }
+  summary {
+    cursor: pointer;
+    font-weight: 700;
+    font-size: .92rem;
+    padding: 10px 0;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  summary::before { content: '▶'; font-size: .7rem; color: var(--rose); transition: transform .2s; }
+  details[open] summary::before { transform: rotate(90deg); }
+  .instructions-body { padding: 12px 0 4px; }
+  .instructions-body ol { padding-left: 20px; line-height: 2; font-size: .92rem; }
+
+  /* ── MOBILE ── */
+  @media (max-width: 700px) {
+    .header-window .window-body { grid-template-columns: 1fr; }
+    .window-body { padding: 18px 16px; }
+    .grid-outer { min-width: 500px; }
+    .scroll-hint { font-size: .78rem; color: #888; margin-bottom: 8px; display: block; }
+  }
+  .scroll-hint { display: none; }
+  @media (max-width: 700px) { .scroll-hint { display: block; } }
+
+  /* ── CHIP in cell ── */
+  .cell .chip { font-size: .75rem; padding: 3px 10px; }
+  .cell .chip:hover { background: var(--rose-light); }
+
+  /* ── tooltip ── */
+  .tip {
+    display: inline-block;
+    background: var(--lavender);
+    border: 2px solid var(--border);
+    border-radius: 50%;
+    width: 20px; height: 20px;
+    line-height: 16px;
+    text-align: center;
+    font-size: .72rem;
+    font-weight: 700;
+    cursor: default;
+    position: relative;
+  }
+  .tip:hover::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: 24px; left: 50%;
+    transform: translateX(-50%);
+    background: var(--dark);
+    color: white;
+    font-size: .75rem;
+    white-space: nowrap;
+    padding: 5px 10px;
+    border-radius: 4px;
+    z-index: 99;
+    pointer-events: none;
+    max-width: 220px;
+    white-space: normal;
+    width: 200px;
+    line-height: 1.4;
+  }
+</style>
+</head>
+<body>
+
+<!-- HEADER -->
+<div class="window header-window">
+  <div class="window-bar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span class="window-title">ENGL 231C — Understanding Critical AI Literacies</span>
+  </div>
+  <div class="window-body">
+    <div>
+      <div class="eyebrow">Unit 3 · Week 13</div>
+      <h1>AI Exploration #1:<br>Mapping AI Metaphors</h1>
+      <p class="subtitle">Dr. Anh Dang &nbsp;·&nbsp; Old Dominion University</p>
+    </div>
+    <div class="badge">Due: Submit to Canvas</div>
+  </div>
+</div>
+
+<!-- OVERVIEW -->
+<div class="window">
+  <div class="window-bar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span class="window-title">Overview</span>
+  </div>
+  <div class="window-body">
+    <h2>What &amp; Why</h2>
+    <p>How we <em>talk</em> about AI shapes how we <em>think</em> about it — and the decisions we make with it. In this exploration, you'll examine a set of metaphors people use to describe AI, place them on a conceptual grid, and reflect on what each metaphor reveals (and hides) about the technology.</p>
+    <div class="objectives">
+      <span class="obj-pill">🔍 Examine AI metaphors</span>
+      <span class="obj-pill">📊 Evaluate what each metaphor reveals vs. hides</span>
+      <span class="obj-pill">🤔 Reflect on how metaphors shape decisions</span>
+    </div>
+  </div>
+</div>
+
+<!-- INSTRUCTIONS -->
+<div class="window">
+  <div class="window-bar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span class="window-title">Instructions</span>
+  </div>
+  <div class="window-body">
+    <details open>
+      <summary>How to complete this assignment</summary>
+      <div class="instructions-body">
+        <ol>
+          <li><strong>Warm-up (Part 1):</strong> Answer the opening question — how would you describe AI in one word or phrase?</li>
+          <li><strong>Place the metaphors (Part 2):</strong> Drag each metaphor chip from the bank onto the grid. Position it based on two axes: how <em>human</em> the metaphor feels (x-axis) and whether it frames AI as a functional tool, something risky, or something context-dependent (y-axis).</li>
+          <li><strong>Reflect (Part 3):</strong> Choose 2–3 metaphors you found interesting and respond to the reflection questions.</li>
+          <li><strong>Export &amp; Submit:</strong> Click "Generate Submission" to get a text summary, then copy and paste it into the Canvas assignment text box.</li>
+        </ol>
+      </div>
+    </details>
+  </div>
+</div>
+
+<!-- PART 1: WARM UP -->
+<div class="window">
+  <div class="window-bar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span class="window-title">Part 1 of 3 — Warm-Up</span>
+  </div>
+  <div class="window-body">
+    <h2>Before We Start: Your Initial Take</h2>
+    <div class="reflection-card">
+      <div class="q-label">Warm-Up Question</div>
+      <p>If you had to describe AI in <strong>one word or phrase</strong>, what would it be? And what do you think AI is <em>most like</em> — a person, a tool, or something else entirely?</p>
+      <textarea id="warmup" placeholder="Type your answer here…" rows="4"></textarea>
+    </div>
+  </div>
+</div>
+
+<!-- PART 2: GRID -->
+<div class="window">
+  <div class="window-bar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span class="window-title">Part 2 of 3 — Metaphor Grid</span>
+  </div>
+  <div class="window-body">
+    <h2>Place the Metaphors</h2>
+    <p style="margin-bottom:18px;">Drag each chip from the bank below onto the grid. Place it in the cell that best matches (a) how <strong>human</strong> the metaphor is, and (b) whether it frames AI as a <strong>tool</strong>, a <strong>risk</strong>, or something <strong>context-dependent</strong>. There are no single right answers — your reasoning matters more than exact placement.</p>
+
+    <!-- BANK -->
+    <h3>Metaphor Bank <span class="tip" data-tip="Drag chips from here onto the grid below. Double-click a chip on the grid to return it to the bank.">?</span></h3>
+    <div class="metaphor-bank" id="bank"
+      ondragover="event.preventDefault(); this.classList.add('drag-over')"
+      ondragleave="this.classList.remove('drag-over')"
+      ondrop="dropTo(event, 'bank')">
+    </div>
+
+    <!-- GRID -->
+    <div style="margin-top:28px;">
+      <span class="scroll-hint">← Scroll to see full grid →</span>
+      <div style="overflow-x:auto;">
+        <div class="grid-outer">
+          <!-- Y axis -->
+          <div class="y-axis">
+            <div class="y-arrow"></div>
+            <div class="y-label">Functional view <span>(AI as a tool)</span></div>
+            <div class="y-label">Critical view <span>(AI as risky or problematic)</span></div>
+            <div class="y-label">Rhetorical view <span>(context-dependent &amp; strategic)</span></div>
+          </div>
+
+          <!-- 3×3 cells: rows = Functional / Critical / Rhetorical, cols = Human / Semi / Non-human -->
+          <div class="grid-cells" id="grid">
+            <div class="cell" id="cell-f-h" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-f-h')"><span class="cell-label">Functional · Human</span></div>
+            <div class="cell" id="cell-f-s" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-f-s')"><span class="cell-label">Functional · Semi-human</span></div>
+            <div class="cell" id="cell-f-n" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-f-n')"><span class="cell-label">Functional · Non-human</span></div>
+
+            <div class="cell" id="cell-c-h" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-c-h')"><span class="cell-label">Critical · Human</span></div>
+            <div class="cell" id="cell-c-s" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-c-s')"><span class="cell-label">Critical · Semi-human</span></div>
+            <div class="cell" id="cell-c-n" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-c-n')"><span class="cell-label">Critical · Non-human</span></div>
+
+            <div class="cell" id="cell-r-h" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-r-h')"><span class="cell-label">Rhetorical · Human</span></div>
+            <div class="cell" id="cell-r-s" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-r-s')"><span class="cell-label">Rhetorical · Semi-human</span></div>
+            <div class="cell" id="cell-r-n" ondragover="ev(event)" ondragleave="el(event)" ondrop="dropTo(event,'cell-r-n')"><span class="cell-label">Rhetorical · Non-human</span></div>
+          </div>
+
+          <!-- X axis -->
+          <div class="corner"></div>
+          <div class="x-axis">
+            <div class="x-arrow"></div>
+            <div class="x-label">Human metaphors</div>
+            <div class="x-label">Semi-human metaphors</div>
+            <div class="x-label">Non-human metaphors</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- PART 3: REFLECTION -->
+<div class="window">
+  <div class="window-bar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span class="window-title">Part 3 of 3 — Reflection</span>
+  </div>
+  <div class="window-body">
+    <h2>Reflect on 2–3 Metaphors You Found Interesting</h2>
+    <p style="margin-bottom:20px;">Choose any 2–3 metaphors from the grid and respond to the questions below. You can address all your chosen metaphors together or discuss each separately — what matters is the depth of your thinking.</p>
+
+    <div class="reflection-grid">
+      <div class="reflection-card">
+        <div class="q-label">Metaphors You're Discussing</div>
+        <p>Which 2–3 metaphors did you choose? Briefly state them.</p>
+        <textarea id="r-chosen" placeholder="e.g., Stochastic Parrot, Clueless Intern, Leveling the Playing Field…"></textarea>
+      </div>
+
+      <div class="reflection-card">
+        <div class="q-label">Feelings &amp; Framing</div>
+        <p>What feelings do these metaphors evoke? What kind of perspective do they push the listener to imagine about AI?</p>
+        <textarea id="r-feelings" placeholder="What emotions or assumptions do these metaphors carry?"></textarea>
+      </div>
+
+      <div class="reflection-card">
+        <div class="q-label">Helpful &amp; Harmful</div>
+        <p>Where is each metaphor useful for understanding AI — and where does it mislead or hide something important?</p>
+        <textarea id="r-helpful" placeholder="What does the metaphor illuminate? What does it conceal?"></textarea>
+      </div>
+
+      <div class="reflection-card">
+        <div class="q-label">Equity &amp; Access</div>
+        <p>Do any of your chosen metaphors raise issues of accessibility, equity, or power? How so?</p>
+        <textarea id="r-equity" placeholder="Consider who benefits or is disadvantaged by how AI is framed this way."></textarea>
+      </div>
+
+      <div class="reflection-card full-width">
+        <div class="q-label">Human–AI Relationship</div>
+        <p>How do these metaphors portray the relationship between humans and AI? Do they position us as users, collaborators, victims, or something else?</p>
+        <textarea id="r-relationship" placeholder="Reflect on how the metaphors define our role relative to AI."></textarea>
+      </div>
+
+      <div class="reflection-card full-width">
+        <div class="q-label">Your Own Metaphor</div>
+        <p>After completing this activity, has your one-word description of AI (from Part 1) changed or deepened? What metaphor would <em>you</em> add to the grid — and where would you place it?</p>
+        <textarea id="r-own" placeholder="Propose your own metaphor and explain your reasoning."></textarea>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- SUBMIT -->
+<div class="window">
+  <div class="window-bar">
+    <div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div>
+    <span class="window-title">Submit Your Work</span>
+  </div>
+  <div class="window-body">
+    <h2>Generate &amp; Submit</h2>
+    <p style="margin-bottom:18px;">When you're done, click the button below to generate a text summary of your grid placements and reflections. Copy the output and paste it into the Canvas submission text box for <strong>AI Exploration #1</strong>.</p>
+    <div class="submit-row">
+      <button class="btn-primary" onclick="generateExport()">Generate Submission Text</button>
+      <button class="btn-secondary" onclick="resetAll()">Reset Everything</button>
+    </div>
+    <div id="export-panel">
+      <h3>Your Submission</h3>
+      <textarea id="export-output" readonly></textarea>
+      <p class="copy-notice">Select all the text above (Ctrl+A / Cmd+A), copy it, and paste into Canvas.</p>
+    </div>
+  </div>
+</div>
+
+<script>
+// ── DATA ──
+const metaphors = [
+  "Helper/Assistant","Genius in the room","Blood transfusion","Calculator for words",
+  "Fast food","Clueless Intern","Wolf in sheep's clothing","Terminator","Octopus",
+  "Plastic surgery","Colonizing loudspeaker","Blurry SPED","AI-student",
+  "Stochastic parrot","Western museum","AI-teammate","AI-tool",
+  "Cute, hapless robot","Leveling the playing field"
+];
+
+const cellLabels = {
+  'cell-f-h': 'Functional · Human',
+  'cell-f-s': 'Functional · Semi-human',
+  'cell-f-n': 'Functional · Non-human',
+  'cell-c-h': 'Critical · Human',
+  'cell-c-s': 'Critical · Semi-human',
+  'cell-c-n': 'Critical · Non-human',
+  'cell-r-h': 'Rhetorical · Human',
+  'cell-r-s': 'Rhetorical · Semi-human',
+  'cell-r-n': 'Rhetorical · Non-human',
+};
+
+let dragging = null;
+let dragSource = null;
+
+function makeChip(text) {
+  const c = document.createElement('div');
+  c.className = 'chip';
+  c.textContent = text;
+  c.draggable = true;
+  c.dataset.label = text;
+
+  c.addEventListener('dragstart', e => {
+    dragging = text;
+    dragSource = c.parentElement.id;
+    c.classList.add('dragging');
+    e.dataTransfer.setData('text/plain', text);
+    e.dataTransfer.effectAllowed = 'move';
+  });
+  c.addEventListener('dragend', () => { c.classList.remove('dragging'); dragging = null; });
+
+  // Double-click to return to bank
+  c.addEventListener('dblclick', () => {
+    if (c.parentElement.id !== 'bank') {
+      document.getElementById('bank').appendChild(c);
+    }
+  });
+
+  // Touch support
+  let touchStartX, touchStartY, clone;
+  c.addEventListener('touchstart', e => {
+    const t = e.touches[0];
+    touchStartX = t.clientX; touchStartY = t.clientY;
+    dragging = text; dragSource = c.parentElement.id;
+    clone = c.cloneNode(true);
+    clone.style.cssText = `position:fixed;opacity:.6;pointer-events:none;z-index:9999;top:${t.clientY-14}px;left:${t.clientX-30}px;`;
+    document.body.appendChild(clone);
+  }, {passive:true});
+  c.addEventListener('touchmove', e => {
+    const t = e.touches[0];
+    if(clone){ clone.style.top = (t.clientY-14)+'px'; clone.style.left = (t.clientX-30)+'px'; }
+    e.preventDefault();
+  }, {passive:false});
+  c.addEventListener('touchend', e => {
+    if(clone){ document.body.removeChild(clone); clone=null; }
+    const t = e.changedTouches[0];
+    const el = document.elementFromPoint(t.clientX, t.clientY);
+    const target = el && (el.classList.contains('cell') || el.id==='bank' ? el : el.closest('.cell, #bank'));
+    if(target && target !== c.parentElement) {
+      target.appendChild(c);
+    }
+    dragging = null;
+  });
+
+  return c;
+}
+
+function populateBank() {
+  const bank = document.getElementById('bank');
+  metaphors.forEach(m => bank.appendChild(makeChip(m)));
+}
+
+function ev(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function el(e) { e.currentTarget.classList.remove('drag-over'); }
+
+function dropTo(e, targetId) {
+  e.preventDefault();
+  const target = document.getElementById(targetId);
+  if(!target || !dragging) return;
+  target.classList.remove('drag-over');
+  // find and move chip
+  const all = document.querySelectorAll('.chip');
+  for(const chip of all) {
+    if(chip.dataset.label === dragging && chip.parentElement.id !== targetId) {
+      target.insertBefore(chip, target.querySelector('.cell-label'));
+      break;
+    }
+  }
+}
+
+function getGridState() {
+  const state = {};
+  Object.keys(cellLabels).forEach(id => {
+    const cell = document.getElementById(id);
+    const chips = [...cell.querySelectorAll('.chip')].map(c => c.dataset.label);
+    if(chips.length) state[cellLabels[id]] = chips;
+  });
+  return state;
+}
+
+function generateExport() {
+  const panel = document.getElementById('export-panel');
+  const out = document.getElementById('export-output');
+  const grid = getGridState();
+
+  let text = '=== AI EXPLORATION #1: MAPPING AI METAPHORS ===\n';
+  text += 'ENGL 231C · ' + new Date().toLocaleDateString() + '\n\n';
+
+  text += '--- PART 1: WARM-UP ---\n';
+  text += (document.getElementById('warmup').value.trim() || '[No response entered]') + '\n\n';
+
+  text += '--- PART 2: GRID PLACEMENTS ---\n';
+  if(Object.keys(grid).length === 0) {
+    text += '[No metaphors placed on the grid]\n';
+  } else {
+    Object.entries(grid).forEach(([cell, items]) => {
+      text += `\n${cell}:\n  • ${items.join('\n  • ')}\n`;
+    });
+    const bank = [...document.querySelectorAll('#bank .chip')].map(c=>c.dataset.label);
+    if(bank.length) text += `\nNot placed: ${bank.join(', ')}\n`;
+  }
+
+  text += '\n--- PART 3: REFLECTION ---\n';
+  const fields = [
+    ['Metaphors Discussed', 'r-chosen'],
+    ['Feelings & Framing', 'r-feelings'],
+    ['Helpful & Harmful', 'r-helpful'],
+    ['Equity & Access', 'r-equity'],
+    ['Human–AI Relationship', 'r-relationship'],
+    ['Your Own Metaphor', 'r-own'],
+  ];
+  fields.forEach(([label, id]) => {
+    text += `\n[${label}]\n`;
+    text += (document.getElementById(id).value.trim() || '[No response entered]') + '\n';
+  });
+
+  out.value = text;
+  panel.style.display = 'block';
+  panel.scrollIntoView({behavior:'smooth'});
+  out.select();
+}
+
+function resetAll() {
+  if(!confirm('This will clear all your placements and responses. Are you sure?')) return;
+  // Move all chips back to bank
+  document.querySelectorAll('.cell .chip').forEach(c => document.getElementById('bank').appendChild(c));
+  document.querySelectorAll('textarea').forEach(t => t.value = '');
+  document.getElementById('export-panel').style.display = 'none';
+}
+
+populateBank();
+</script>
+</body>
+</html>
